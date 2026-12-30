@@ -39,6 +39,7 @@
     @media (max-width: 480px) { .grid-3 { grid-template-columns: 1fr; } }
     input, select, button { font: inherit; border-radius: 10px; border: 1px solid var(--line); padding: 10px 12px; }
     input, select { width: 100%; background: #fff; color: var(--ink); }
+    label { display: block; font-size: 11px; font-weight: 800; color: var(--muted); margin-bottom: 4px; }
     button { cursor: pointer; font-weight: 800; border: none; }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-accent { background: var(--accent); color: var(--ink); }
@@ -193,6 +194,37 @@
         <div class="card"><div class="prod-stock">Laba Bersih</div><strong id="rLaba">Rp 0</strong></div>
       </div>
       <div class="card" id="rBagiHasil">Bagi Hasil: -</div>
+
+      <div class="card">
+        <h3 style="margin:0 0 10px">Pengaturan Bagi Hasil & Sewa</h3>
+        <div class="grid-2" style="margin-bottom:8px">
+          <div>
+            <label for="cfgOwnerPct">Persen Pemilik (%)</label>
+            <input id="cfgOwnerPct" type="number" min="0" max="100" oninput="syncPartnerPct('owner')" />
+          </div>
+          <div>
+            <label for="cfgStaffPct">Persen Karyawan (%)</label>
+            <input id="cfgStaffPct" type="number" min="0" max="100" oninput="syncPartnerPct('staff')" />
+          </div>
+          <div>
+            <label for="cfgStaffCount">Jumlah Karyawan</label>
+            <input id="cfgStaffCount" type="number" min="1" value="2" />
+          </div>
+          <div>
+            <label for="cfgRent">Sewa Bulanan (Rp)</label>
+            <input class="rp-input" id="cfgRent" inputmode="numeric" placeholder="1.500.000" />
+          </div>
+        </div>
+        <div style="margin-bottom:8px">
+          <label for="cfgMode">Mode Bagi Hasil</label>
+          <select id="cfgMode">
+            <option value="BAGI_HASIL">BAGI_HASIL (Laba Bersih)</option>
+            <option value="KOMISI_JASA">KOMISI_JASA</option>
+          </select>
+        </div>
+        <button class="btn-accent" style="width:100%" onclick="saveProfitSettings()">Simpan Persentase Bagi Hasil</button>
+      </div>
+
       <div class="card">
         <h3 style="margin:0 0 10px">Koneksi Apps Script</h3>
         <input id="cfgUrl" placeholder="Web App URL (.../exec)" style="margin-bottom:8px" />
@@ -271,19 +303,70 @@
 
     const state = {
       cfg: JSON.parse(localStorage.getItem('kasirin_cfg') || '{"url":"","token":""}'),
+      profit: JSON.parse(localStorage.getItem('kasirin_profit') || '{"owner":60,"staff":40,"count":2,"rent":1500000,"mode":"BAGI_HASIL"}'),
       products: JSON.parse(localStorage.getItem('kasirin_products') || '[]'),
       queue: JSON.parse(localStorage.getItem('kasirin_queue') || '[]'),
       shift: JSON.parse(localStorage.getItem('kasirin_shift') || 'null'),
-      cart: []
+      cart: [],
+      lastReport: null
     };
 
     function persist() {
       localStorage.setItem('kasirin_cfg', JSON.stringify(state.cfg));
+      localStorage.setItem('kasirin_profit', JSON.stringify(state.profit));
       localStorage.setItem('kasirin_products', JSON.stringify(state.products));
       localStorage.setItem('kasirin_queue', JSON.stringify(state.queue));
       localStorage.setItem('kasirin_shift', JSON.stringify(state.shift));
       document.getElementById('syncBadge').textContent = 'Antrean: ' + state.queue.length;
       document.getElementById('shiftBadge').textContent = state.shift ? 'Shift: ' + state.shift.kasir : 'Shift: Belum Buka';
+    }
+
+    function syncPartnerPct(source) {
+      const ownerEl = document.getElementById('cfgOwnerPct');
+      const staffEl = document.getElementById('cfgStaffPct');
+      const v = Math.max(0, Math.min(100, Number(source === 'owner' ? ownerEl.value : staffEl.value) || 0));
+      if (source === 'owner') staffEl.value = 100 - v;
+      else ownerEl.value = 100 - v;
+    }
+
+    function renderProfitPreview(d) {
+      if (!d) return;
+      const ownerPct = Number(state.profit.owner || 0);
+      const staffPct = Number(state.profit.staff || 0);
+      const count = Math.max(1, Number(state.profit.count || 1));
+      const laba = Number(d.laba_bersih || 0);
+      if (laba <= 0) {
+        document.getElementById('rBagiHasil').textContent =
+          `Bagi Hasil (${state.profit.mode} ${ownerPct}/${staffPct}): Belum ada laba bersih (Defisit ${rp(laba)})`;
+        return;
+      }
+      const poolKaryawan = Math.round(laba * (staffPct / 100));
+      const bagianPemilik = Math.round(laba * (ownerPct / 100));
+      document.getElementById('rBagiHasil').textContent =
+        `Bagi Hasil (${state.profit.mode} ${ownerPct}/${staffPct}): Pemilik ${rp(bagianPemilik)} · Pool Karyawan ${rp(poolKaryawan)} (Per orang: ${rp(Math.round(poolKaryawan / count))})`;
+    }
+
+    function saveProfitSettings() {
+      const owner = Math.max(0, Math.min(100, Number(document.getElementById('cfgOwnerPct').value) || 0));
+      const staff = Math.max(0, Math.min(100, Number(document.getElementById('cfgStaffPct').value) || 0));
+      if (owner + staff !== 100) {
+        return alert('Total persentase Pemilik + Karyawan harus 100%.');
+      }
+      const count = Math.max(1, Number(document.getElementById('cfgStaffCount').value) || 1);
+      const rent = parseNum(document.getElementById('cfgRent').value);
+      const mode = document.getElementById('cfgMode').value;
+
+      state.profit = { owner, staff, count, rent, mode };
+      persist();
+      enqueue('simpan_pengaturan', {
+        sewa_bulanan: rent,
+        persen_pemilik: owner,
+        persen_karyawan: staff,
+        jumlah_karyawan: count,
+        mode_bagi_hasil: mode
+      });
+      renderProfitPreview(state.lastReport);
+      alert('Persentase bagi hasil disimpan & disinkronkan ke Sheets.');
     }
 
     function goPage(name, btn) {
@@ -444,7 +527,7 @@
     function saveConfig() {
       state.cfg.url = document.getElementById('cfgUrl').value.trim();
       state.cfg.token = document.getElementById('cfgToken').value.trim();
-      persist(); pullProducts(); alert('Pengaturan tersimpan.');
+      persist(); pullProducts(); loadReport('harian'); alert('Pengaturan tersimpan.');
     }
 
     async function pullProducts() {
@@ -483,17 +566,22 @@
         const json = await res.json();
         if (!json.ok) return;
         const d = json.data;
+        state.lastReport = d;
         document.getElementById('rOmzet').textContent = rp(d.omzet_barang);
         document.getElementById('rJasa').textContent = rp(d.laba_jasa_bersih);
         document.getElementById('rBeban').textContent = rp((d.alokasi_sewa || 0) + (d.beban_tercatat || 0));
         document.getElementById('rLaba').textContent = rp(d.laba_bersih);
-        document.getElementById('rBagiHasil').textContent =
-          `Bagi Hasil (${d.bagi_hasil.mode}): Pemilik ${rp(d.bagi_hasil.bagian_pemilik)} · Pool Karyawan ${rp(d.bagi_hasil.pool_karyawan)} (Per orang: ${rp(d.bagi_hasil.per_karyawan)})`;
+        renderProfitPreview(d);
       } catch (_) {}
     }
 
     document.getElementById('cfgUrl').value = state.cfg.url || '';
     document.getElementById('cfgToken').value = state.cfg.token || '';
+    document.getElementById('cfgOwnerPct').value = state.profit.owner ?? 60;
+    document.getElementById('cfgStaffPct').value = state.profit.staff ?? 40;
+    document.getElementById('cfgStaffCount').value = state.profit.count ?? 2;
+    document.getElementById('cfgRent').value = fmtNum(state.profit.rent ?? 1500000);
+    document.getElementById('cfgMode').value = state.profit.mode || 'BAGI_HASIL';
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
     persist(); renderProducts(); pullProducts(); flushQueue();
   </script>
