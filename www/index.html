@@ -44,6 +44,10 @@
     .btn-accent { background: var(--accent); color: var(--ink); }
     .btn-soft { background: #e2e8f0; color: var(--ink); }
     .btn-danger { background: var(--danger); color: #fff; }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .chip { background: #ecfdf5; color: var(--primary); border: 1px solid #a7f3d0; padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; }
+    .check-row { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 8px; }
+    .check-row input { width: auto; }
     .prod-card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
     .prod-name { font-weight: 800; font-size: 14px; }
     .prod-price { font-weight: 900; color: var(--primary); }
@@ -110,9 +114,9 @@
           </select>
         </div>
         <div class="grid-3" style="margin-bottom:8px">
-          <input id="kdNominal" type="number" placeholder="Nominal utama" />
-          <input id="kdAdmin" type="number" placeholder="Biaya admin" value="0" />
-          <input id="kdProvider" type="number" placeholder="Potongan provider" value="0" />
+          <input class="rp-input" id="kdNominal" inputmode="numeric" placeholder="Nominal utama (50.000)" />
+          <input class="rp-input" id="kdAdmin" inputmode="numeric" placeholder="Biaya admin" value="0" />
+          <input class="rp-input" id="kdProvider" inputmode="numeric" placeholder="Potongan provider" value="0" />
         </div>
         <input id="kdCatatan" placeholder="Catatan" style="margin-bottom:10px" />
         <button class="btn-primary" style="width:100%" onclick="submitCashFlow()">Simpan Mutasi</button>
@@ -125,8 +129,8 @@
         <div class="grid-2" style="margin-bottom:8px">
           <input id="pKode" placeholder="Kode barang" />
           <input id="pNama" placeholder="Nama barang" />
-          <input id="pModal" type="number" placeholder="Harga modal" />
-          <input id="pJual" type="number" placeholder="Harga jual" />
+          <input class="rp-input" id="pModal" inputmode="numeric" placeholder="Harga modal" />
+          <input class="rp-input" id="pJual" inputmode="numeric" placeholder="Harga jual" />
           <input id="pStok" type="number" placeholder="Stok" />
           <input id="pMin" type="number" placeholder="Batas menipis" value="5" />
         </div>
@@ -138,11 +142,21 @@
     <section id="page-shift" class="page">
       <div class="card">
         <h3 style="margin:0 0 10px">Buka / Tutup Shift</h3>
+        <div class="chips">
+          <button type="button" class="chip" onclick="setQuickAmount(50000)">50.000</button>
+          <button type="button" class="chip" onclick="setQuickAmount(100000)">100.000</button>
+          <button type="button" class="chip" onclick="setQuickAmount(200000)">200.000</button>
+          <button type="button" class="chip" onclick="setQuickAmount(500000)">500.000</button>
+        </div>
+        <label class="check-row">
+          <input type="checkbox" id="strict50k" checked />
+          Wajib kelipatan 50.000 untuk Kas/Saldo Shift & Beban
+        </label>
         <div class="grid-2" style="margin-bottom:8px">
           <input id="shiftKasir" placeholder="Nama kasir" />
-          <input id="shiftKasAwal" type="number" placeholder="Kas awal laci" />
-          <input id="shiftDanaAwal" type="number" placeholder="Saldo awal DANA" />
-          <input id="shiftKasAktual" type="number" placeholder="Kas aktual tutup" />
+          <input class="rp-input" id="shiftKasAwal" inputmode="numeric" placeholder="Kas awal laci (50.000)" />
+          <input class="rp-input" id="shiftDanaAwal" inputmode="numeric" placeholder="Saldo awal DANA (50.000)" />
+          <input class="rp-input" id="shiftKasAktual" inputmode="numeric" placeholder="Kas aktual tutup (50.000)" />
         </div>
         <div class="grid-2">
           <button class="btn-primary" onclick="openShift()">Buka Shift</button>
@@ -159,7 +173,7 @@
             <option value="RUSAK_EXPIRED">RUSAK_EXPIRED</option>
             <option value="OPERASIONAL">OPERASIONAL</option>
           </select>
-          <input id="expNominal" type="number" placeholder="Nominal" />
+          <input class="rp-input" id="expNominal" inputmode="numeric" placeholder="Nominal (50.000)" />
         </div>
         <input id="expCatatan" placeholder="Catatan" style="margin-bottom:8px" />
         <button class="btn-accent" style="width:100%" onclick="submitExpense()">Simpan Beban</button>
@@ -203,7 +217,7 @@
           <option value="QRIS">QRIS</option>
           <option value="TRANSFER">TRANSFER</option>
         </select>
-        <input id="payReceived" type="number" placeholder="Uang diterima" oninput="calcChange()" />
+        <input class="rp-input" id="payReceived" inputmode="numeric" placeholder="Uang diterima" oninput="calcChange()" />
       </div>
       <div style="font-weight:800;margin-bottom:10px">Kembalian: <span id="payChange">Rp 0</span></div>
       <div class="grid-2">
@@ -223,6 +237,38 @@
 
   <script>
     const rp = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+    const parseNum = (val) => Number(String(val || '').replace(/[^\d]/g, '') || 0);
+    const fmtNum = (n) => Number(n || 0).toLocaleString('id-ID');
+
+    let lastFocusedAmtInput = document.getElementById('shiftKasAwal');
+    document.querySelectorAll('.rp-input').forEach((el) => {
+      el.addEventListener('focus', () => {
+        if (['shiftKasAwal', 'shiftDanaAwal', 'shiftKasAktual', 'expNominal'].includes(el.id)) {
+          lastFocusedAmtInput = el;
+        }
+      });
+      el.addEventListener('input', () => {
+        const raw = parseNum(el.value);
+        el.value = raw ? fmtNum(raw) : '';
+        if (el.id === 'payReceived') calcChange();
+      });
+    });
+
+    function setQuickAmount(amount) {
+      const target = lastFocusedAmtInput || document.getElementById('shiftKasAwal');
+      target.value = fmtNum(amount);
+      target.focus();
+    }
+
+    function check50k(val, label) {
+      const strict = document.getElementById('strict50k')?.checked;
+      if (strict && val > 0 && val % 50000 !== 0) {
+        alert(`${label} harus kelipatan 50.000 (atau matikan centang kelipatan 50.000).`);
+        return false;
+      }
+      return true;
+    }
+
     const state = {
       cfg: JSON.parse(localStorage.getItem('kasirin_cfg') || '{"url":"","token":""}'),
       products: JSON.parse(localStorage.getItem('kasirin_products') || '[]'),
@@ -285,7 +331,7 @@
         `<div class="row"><span>${x.nama_barang} x${x.jumlah}</span><strong>${rp(x.jumlah * x.harga_jual)}</strong></div>`
       ).join('');
       const total = state.cart.reduce((s, x) => s + x.jumlah * x.harga_jual, 0);
-      document.getElementById('payReceived').value = total;
+      document.getElementById('payReceived').value = fmtNum(total);
       calcChange();
       document.getElementById('checkoutModal').classList.add('open');
     }
@@ -293,7 +339,7 @@
 
     function calcChange() {
       const total = state.cart.reduce((s, x) => s + x.jumlah * x.harga_jual, 0);
-      const rec = Number(document.getElementById('payReceived').value || 0);
+      const rec = parseNum(document.getElementById('payReceived').value);
       document.getElementById('payChange').textContent = rp(Math.max(0, rec - total));
     }
 
@@ -301,7 +347,7 @@
 
     function submitSale() {
       const total = state.cart.reduce((s, x) => s + x.jumlah * x.harga_jual, 0);
-      const paid = Number(document.getElementById('payReceived').value || total);
+      const paid = parseNum(document.getElementById('payReceived').value) || total;
       enqueue('transaksi', {
         id_transaksi: 'TRX-' + Date.now(),
         id_shift: state.shift ? state.shift.id_shift : '',
@@ -327,9 +373,9 @@
         kasir: state.shift ? state.shift.kasir : 'Kasir',
         jenis: document.getElementById('kdJenis').value,
         kanal: document.getElementById('kdKanal').value,
-        nominal_utama: Number(document.getElementById('kdNominal').value || 0),
-        biaya_admin: Number(document.getElementById('kdAdmin').value || 0),
-        potongan_provider: Number(document.getElementById('kdProvider').value || 0),
+        nominal_utama: parseNum(document.getElementById('kdNominal').value),
+        biaya_admin: parseNum(document.getElementById('kdAdmin').value),
+        potongan_provider: parseNum(document.getElementById('kdProvider').value),
         catatan: document.getElementById('kdCatatan').value
       });
       alert('Mutasi tersimpan.');
@@ -340,8 +386,8 @@
         kode_barang: document.getElementById('pKode').value.trim(),
         nama_barang: document.getElementById('pNama').value.trim(),
         kategori: 'Umum',
-        harga_modal: Number(document.getElementById('pModal').value || 0),
-        harga_jual: Number(document.getElementById('pJual').value || 0),
+        harga_modal: parseNum(document.getElementById('pModal').value),
+        harga_jual: parseNum(document.getElementById('pJual').value),
         stok: Number(document.getElementById('pStok').value || 0),
         batas_stok_menipis: Number(document.getElementById('pMin').value || 5)
       };
@@ -360,31 +406,36 @@
 
     function openShift() {
       const kasir = document.getElementById('shiftKasir').value.trim() || 'Kasir 1';
-      state.shift = { id_shift: 'SHF-' + Date.now(), kasir };
+      const kasAwal = parseNum(document.getElementById('shiftKasAwal').value);
+      const danaAwal = parseNum(document.getElementById('shiftDanaAwal').value);
+      if (!check50k(kasAwal, 'Kas awal laci') || !check50k(danaAwal, 'Saldo awal DANA')) return;
+      state.shift = { id_shift: 'SHF-' + Date.now(), kasir, danaAwal };
       enqueue('buka_shift', {
         id_shift: state.shift.id_shift, kasir,
-        kas_awal_laci: Number(document.getElementById('shiftKasAwal').value || 0),
-        saldo_awal_dana: Number(document.getElementById('shiftDanaAwal').value || 0)
+        kas_awal_laci: kasAwal, saldo_awal_dana: danaAwal
       });
       persist(); alert('Shift dibuka.');
     }
 
     function closeShift() {
       if (!state.shift) return alert('Tidak ada shift aktif.');
-      const aktual = Number(document.getElementById('shiftKasAktual').value || 0);
+      const aktual = parseNum(document.getElementById('shiftKasAktual').value);
+      if (!check50k(aktual, 'Kas aktual tutup')) return;
       enqueue('tutup_shift', {
         id_shift: state.shift.id_shift, perkiraan_kas_laci: aktual,
-        kas_aktual_laci: aktual, saldo_akhir_dana: Number(document.getElementById('shiftDanaAwal').value || 0)
+        kas_aktual_laci: aktual, saldo_akhir_dana: state.shift.danaAwal || parseNum(document.getElementById('shiftDanaAwal').value)
       });
       state.shift = null; persist(); alert('Shift ditutup.');
     }
 
     function submitExpense() {
+      const nominal = parseNum(document.getElementById('expNominal').value);
+      if (!check50k(nominal, 'Nominal beban')) return;
       enqueue('beban', {
         id_beban: 'EXP-' + Date.now(),
         kasir: state.shift ? state.shift.kasir : 'Kasir',
         kategori: document.getElementById('expKategori').value,
-        nominal: Number(document.getElementById('expNominal').value || 0),
+        nominal,
         alokasi_bulanan: false, catatan: document.getElementById('expCatatan').value
       });
       alert('Beban tersimpan.');
