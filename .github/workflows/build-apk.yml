@@ -41,8 +41,17 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Verify Android project exists
-        run: test -f android/gradlew || (echo "Folder android/ belum lengkap. Jalankan 'npx cap add android' lalu push ke repo." && exit 1)
+      - name: Prepare Capacitor Android project
+        run: |
+          if [ ! -f android/gradlew ]; then
+            cp android/app/src/main/res/xml/network_security_config.xml /tmp/network_security_config.xml 2>/dev/null || true
+            rm -rf android
+            npx cap add android
+            if [ -f /tmp/network_security_config.xml ]; then
+              mkdir -p android/app/src/main/res/xml
+              cp /tmp/network_security_config.xml android/app/src/main/res/xml/network_security_config.xml
+            fi
+          fi
 
       - name: Sync Capacitor Android
         run: npx cap sync android
