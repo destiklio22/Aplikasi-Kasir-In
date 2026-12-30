@@ -64,7 +64,9 @@ function siapkanDatabase() {
   const sheetPengaturan = ss.getSheetByName(TAB.PENGATURAN);
   if (sheetPengaturan.getLastRow() === 1) {
     const nilaiAwal = [
-      ['nama_toko', 'Toko Kelontong 24 Jam'],
+      ['nama_toko', 'Berung Paklekor Jem'],
+      ['alamat_toko', ''],
+      ['footer_struk', 'Terima kasih telah berbelanja'],
       ['token_api', 'GANTI_TOKEN_RAHASIA'],
       ['sewa_bulanan', 1500000],
       ['persen_pemilik', 60],
@@ -128,7 +130,7 @@ function doGet(e) {
     }
 
     if (aksi === 'laporan') {
-      const periode = String((e.parameter.periode) || 'harian').toLowerCase();
+      const periode = String((e && e.parameter && e.parameter.periode) || 'harian').toLowerCase();
       return responJson({ ok: true, data: hitungLaporan(ss, pengaturan, periode) });
     }
 
@@ -180,13 +182,15 @@ function simpanPengaturan(ss, d) {
     if (rows[i][0]) peta[String(rows[i][0]).trim()] = i + 1;
   }
 
-  const entri = [
-    ['sewa_bulanan', Number(d.sewa_bulanan || 0)],
-    ['persen_pemilik', Number(d.persen_pemilik || 0)],
-    ['persen_karyawan', Number(d.persen_karyawan || 0)],
-    ['jumlah_karyawan', Math.max(1, Number(d.jumlah_karyawan || 1))],
-    ['mode_bagi_hasil', String(d.mode_bagi_hasil || 'BAGI_HASIL')],
-  ];
+  const entri = [];
+  if (d.nama_toko !== undefined) entri.push(['nama_toko', String(d.nama_toko).trim()]);
+  if (d.alamat_toko !== undefined) entri.push(['alamat_toko', String(d.alamat_toko).trim()]);
+  if (d.footer_struk !== undefined) entri.push(['footer_struk', String(d.footer_struk).trim()]);
+  if (d.sewa_bulanan !== undefined) entri.push(['sewa_bulanan', Number(d.sewa_bulanan || 0)]);
+  if (d.persen_pemilik !== undefined) entri.push(['persen_pemilik', Number(d.persen_pemilik || 0)]);
+  if (d.persen_karyawan !== undefined) entri.push(['persen_karyawan', Number(d.persen_karyawan || 0)]);
+  if (d.jumlah_karyawan !== undefined) entri.push(['jumlah_karyawan', Math.max(1, Number(d.jumlah_karyawan || 1))]);
+  if (d.mode_bagi_hasil !== undefined) entri.push(['mode_bagi_hasil', String(d.mode_bagi_hasil || 'BAGI_HASIL')]);
 
   entri.forEach(([kunci, nilai]) => {
     if (peta[kunci]) {
@@ -196,7 +200,7 @@ function simpanPengaturan(ss, d) {
     }
   });
 
-  return { ok: true, pesan: 'Pengaturan bagi hasil & sewa diperbarui.' };
+  return { ok: true, pesan: 'Pengaturan diperbarui.' };
 }
 
 function prosesTransaksi(ss, d) {
