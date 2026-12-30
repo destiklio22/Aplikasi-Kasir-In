@@ -12,16 +12,24 @@
       --primary: #0f3d2e; --accent: #c59b27; --line: #e2e8f0; --danger: #b91c1c;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--ink); padding-bottom: 84px; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--ink); padding-bottom: 126px; }
     .topbar {
       position: sticky; top: 0; z-index: 20;
       background: linear-gradient(135deg, #0b2545 0%, #0f3d2e 100%);
-      color: #fff; padding: 12px 14px; display: flex; align-items: center; gap: 10px;
+      color: #fff; padding: 10px 12px;
+      display: flex; align-items: center; gap: 10px; overflow: hidden;
     }
-    .topbar img { width: 38px; height: 38px; border-radius: 10px; background: #fff; object-fit: contain; }
-    .topbar-title { font-weight: 900; font-size: 15px; }
-    .topbar-sub { font-size: 11px; opacity: .9; margin-top: 2px; display: flex; gap: 8px; flex-wrap: wrap; }
-    .pill { background: rgba(255,255,255,.16); padding: 2px 7px; border-radius: 999px; font-weight: 700; }
+    .topbar img {
+      width: 36px; height: 36px; flex-shrink: 0;
+      border-radius: 10px; background: #fff; object-fit: contain;
+    }
+    .topbar > div { min-width: 0; flex: 1; }
+    .topbar-title {
+      font-weight: 900; font-size: 14px; line-height: 1.2;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .topbar-sub { font-size: 11px; opacity: .92; margin-top: 3px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .pill { background: rgba(255,255,255,.16); padding: 2px 7px; border-radius: 999px; font-weight: 700; white-space: nowrap; }
     main { padding: 12px; max-width: 960px; margin: 0 auto; }
     .page { display: none; }
     .page.active { display: block; }
@@ -36,7 +44,7 @@
     .btn-accent { background: var(--accent); color: var(--ink); }
     .btn-soft { background: #e2e8f0; color: var(--ink); }
     .btn-danger { background: var(--danger); color: #fff; }
-    .prod-card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+    .prod-card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
     .prod-name { font-weight: 800; font-size: 14px; }
     .prod-price { font-weight: 900; color: var(--primary); }
     .prod-stock { font-size: 11px; color: var(--muted); }
@@ -44,8 +52,10 @@
     .checkout-bar {
       position: fixed; left: 0; right: 0; bottom: 60px; z-index: 15;
       background: var(--ink); color: #fff; padding: 10px 14px;
-      display: flex; align-items: center; justify-content: space-between;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
     }
+    .checkout-bar > div { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .checkout-bar button { flex-shrink: 0; white-space: nowrap; }
     .bottom-nav {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 25;
       background: #fff; border-top: 1px solid var(--line);
@@ -64,7 +74,7 @@
 </head>
 <body>
   <header class="topbar">
-    <img src="./icons/icon-512.png" alt="Logo Kasir-In" />
+    <img src="./icon-512.png" alt="Logo Kasir-In" />
     <div>
       <div class="topbar-title">Aplikasi Kasir Berung Paklekor Jem</div>
       <div class="topbar-sub">
