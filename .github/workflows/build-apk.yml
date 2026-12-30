@@ -53,6 +53,44 @@ jobs:
             fi
           fi
 
+      - name: Apply launcher icon from pwa-512x512.png
+        run: |
+          ICON_SRC="www/pwa-512x512.png"
+          [ -f "$ICON_SRC" ] || ICON_SRC="www/icon-512.png"
+          if [ -f "$ICON_SRC" ]; then
+            ICON_SRC="$ICON_SRC" python3 - << 'EOF'
+          import os, subprocess, sys
+          try:
+              from PIL import Image
+          except ImportError:
+              subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "Pillow"])
+              from PIL import Image
+
+          src_path = os.environ["ICON_SRC"]
+          src = Image.open(src_path).convert("RGBA")
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          res_root = "android/app/src/main/res"
+          for folder, px in sizes.items():
+              out_dir = os.path.join(res_root, folder)
+              if not os.path.isdir(out_dir):
+                  continue
+              resized = src.resize((px, px), Image.Resampling.LANCZOS)
+              for name in ("ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"):
+                  target = os.path.join(out_dir, name)
+                  if os.path.exists(target) or name != "ic_launcher_foreground.png":
+                      resized.save(target, format="PNG")
+          print(f"Launcher icons updated from {src_path}")
+          EOF
+          else
+            echo "File ikon tidak ditemukan, lewati ganti ikon."
+          fi
+
       - name: Sync Capacitor Android
         run: npx cap sync android
 
