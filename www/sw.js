@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kasirin-cache-v20261230-1';
+const CACHE_NAME = 'kasirin-cache-v20261230-2';
 const ASSETS = [
   './',
   './index.html',
