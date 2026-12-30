@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kasir-In — Aplikasi Kasir Berung Paklekor Jem</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0f3d2e" />
+  <style>
+    :root {
+      --bg: #f3f5f7; --card: #fff; --ink: #0f172a; --muted: #64748b;
+      --primary: #0f3d2e; --accent: #c59b27; --line: #e2e8f0; --danger: #b91c1c;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--ink); padding-bottom: 84px; }
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      background: linear-gradient(135deg, #0b2545 0%, #0f3d2e 100%);
+      color: #fff; padding: 12px 14px; display: flex; align-items: center; gap: 10px;
+    }
+    .topbar img { width: 38px; height: 38px; border-radius: 10px; background: #fff; object-fit: contain; }
+    .topbar-title { font-weight: 900; font-size: 15px; }
+    .topbar-sub { font-size: 11px; opacity: .9; margin-top: 2px; display: flex; gap: 8px; flex-wrap: wrap; }
+    .pill { background: rgba(255,255,255,.16); padding: 2px 7px; border-radius: 999px; font-weight: 700; }
+    main { padding: 12px; max-width: 960px; margin: 0 auto; }
+    .page { display: none; }
+    .page.active { display: block; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 12px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    @media (max-width: 480px) { .grid-3 { grid-template-columns: 1fr; } }
+    input, select, button { font: inherit; border-radius: 10px; border: 1px solid var(--line); padding: 10px 12px; }
+    input, select { width: 100%; background: #fff; color: var(--ink); }
+    button { cursor: pointer; font-weight: 800; border: none; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-accent { background: var(--accent); color: var(--ink); }
+    .btn-soft { background: #e2e8f0; color: var(--ink); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .prod-card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+    .prod-name { font-weight: 800; font-size: 14px; }
+    .prod-price { font-weight: 900; color: var(--primary); }
+    .prod-stock { font-size: 11px; color: var(--muted); }
+    .low { color: var(--danger); font-weight: 800; }
+    .checkout-bar {
+      position: fixed; left: 0; right: 0; bottom: 60px; z-index: 15;
+      background: var(--ink); color: #fff; padding: 10px 14px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .bottom-nav {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 25;
+      background: #fff; border-top: 1px solid var(--line);
+      display: grid; grid-template-columns: repeat(5, 1fr); height: 60px;
+    }
+    .nav-btn { background: transparent; color: var(--muted); font-size: 11px; font-weight: 800; }
+    .nav-btn.active { color: var(--primary); background: #f0fdf4; }
+    .modal { position: fixed; inset: 0; background: rgba(15,23,42,.55); display: none; align-items: flex-end; justify-content: center; z-index: 40; }
+    .modal.open { display: flex; }
+    .modal-box { background: #fff; width: 100%; max-width: 540px; border-radius: 18px 18px 0 0; padding: 16px; max-height: 88vh; overflow-y: auto; }
+    .row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+    .seg { display: flex; gap: 6px; margin-bottom: 10px; }
+    .seg button { flex: 1; padding: 8px; background: #e2e8f0; color: var(--ink); }
+    .seg button.active { background: var(--primary); color: #fff; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <img src="./icons/icon-512.png" alt="Logo Kasir-In" />
+    <div>
+      <div class="topbar-title">Aplikasi Kasir Berung Paklekor Jem</div>
+      <div class="topbar-sub">
+        <span class="pill" id="shiftBadge">Shift: Belum Buka</span>
+        <span class="pill" id="syncBadge">Antrean: 0</span>
+        <button class="btn-accent" style="padding:2px 8px;font-size:11px;border-radius:999px" onclick="flushQueue()">Sync</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section id="page-kasir" class="page active">
+      <div class="card"><input id="searchInput" placeholder="Cari nama / kode barang..." oninput="renderProducts()" /></div>
+      <div id="productGrid" class="grid-2"></div>
+    </section>
+
+    <section id="page-dana" class="page">
+      <div class="card">
+        <h3 style="margin:0 0 10px">Jasa Tarik/Setor DANA & Mutasi Kas</h3>
+        <div class="grid-2" style="margin-bottom:8px">
+          <select id="kdJenis">
+            <option value="TARIK_DANA">Tarik Tunai DANA</option>
+            <option value="SETOR_DANA">Setor Tunai DANA</option>
+            <option value="SETOR_PEMILIK">Setor Kas ke Pemilik</option>
+            <option value="KAS_MASUK">Tambah Modal Laci</option>
+            <option value="TARIK_PRIVE">Ambil Prive</option>
+          </select>
+          <select id="kdKanal">
+            <option value="DANA">DANA</option>
+            <option value="TUNAI">TUNAI</option>
+            <option value="QRIS">QRIS</option>
+            <option value="TRANSFER">TRANSFER</option>
+          </select>
+        </div>
+        <div class="grid-3" style="margin-bottom:8px">
+          <input id="kdNominal" type="number" placeholder="Nominal utama" />
+          <input id="kdAdmin" type="number" placeholder="Biaya admin" value="0" />
+          <input id="kdProvider" type="number" placeholder="Potongan provider" value="0" />
+        </div>
+        <input id="kdCatatan" placeholder="Catatan" style="margin-bottom:10px" />
+        <button class="btn-primary" style="width:100%" onclick="submitCashFlow()">Simpan Mutasi</button>
+      </div>
+    </section>
+
+    <section id="page-stok" class="page">
+      <div class="card">
+        <h3 style="margin:0 0 10px">Tambah / Kulakan Produk</h3>
+        <div class="grid-2" style="margin-bottom:8px">
+          <input id="pKode" placeholder="Kode barang" />
+          <input id="pNama" placeholder="Nama barang" />
+          <input id="pModal" type="number" placeholder="Harga modal" />
+          <input id="pJual" type="number" placeholder="Harga jual" />
+          <input id="pStok" type="number" placeholder="Stok" />
+          <input id="pMin" type="number" placeholder="Batas menipis" value="5" />
+        </div>
+        <button class="btn-primary" style="width:100%" onclick="saveProduct()">Simpan Produk</button>
+      </div>
+      <div id="stockList" class="card"></div>
+    </section>
+
+    <section id="page-shift" class="page">
+      <div class="card">
+        <h3 style="margin:0 0 10px">Buka / Tutup Shift</h3>
+        <div class="grid-2" style="margin-bottom:8px">
+          <input id="shiftKasir" placeholder="Nama kasir" />
+          <input id="shiftKasAwal" type="number" placeholder="Kas awal laci" />
+          <input id="shiftDanaAwal" type="number" placeholder="Saldo awal DANA" />
+          <input id="shiftKasAktual" type="number" placeholder="Kas aktual tutup" />
+        </div>
+        <div class="grid-2">
+          <button class="btn-primary" onclick="openShift()">Buka Shift</button>
+          <button class="btn-danger" onclick="closeShift()">Tutup Shift</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3 style="margin:0 0 10px">Catat Beban / Sewa</h3>
+        <div class="grid-2" style="margin-bottom:8px">
+          <select id="expKategori">
+            <option value="SEWA">SEWA</option>
+            <option value="LISTRIK">LISTRIK</option>
+            <option value="WIFI">WIFI</option>
+            <option value="RUSAK_EXPIRED">RUSAK_EXPIRED</option>
+            <option value="OPERASIONAL">OPERASIONAL</option>
+          </select>
+          <input id="expNominal" type="number" placeholder="Nominal" />
+        </div>
+        <input id="expCatatan" placeholder="Catatan" style="margin-bottom:8px" />
+        <button class="btn-accent" style="width:100%" onclick="submitExpense()">Simpan Beban</button>
+      </div>
+    </section>
+
+    <section id="page-laporan" class="page">
+      <div class="seg">
+        <button id="tab-harian" class="active" onclick="loadReport('harian')">Harian</button>
+        <button id="tab-mingguan" onclick="loadReport('mingguan')">Mingguan</button>
+        <button id="tab-bulanan" onclick="loadReport('bulanan')">Bulanan</button>
+      </div>
+      <div class="grid-2" style="margin-bottom:12px">
+        <div class="card"><div class="prod-stock">Omzet Barang</div><strong id="rOmzet">Rp 0</strong></div>
+        <div class="card"><div class="prod-stock">Laba Jasa DANA</div><strong id="rJasa">Rp 0</strong></div>
+        <div class="card"><div class="prod-stock">Sewa + Beban</div><strong id="rBeban">Rp 0</strong></div>
+        <div class="card"><div class="prod-stock">Laba Bersih</div><strong id="rLaba">Rp 0</strong></div>
+      </div>
+      <div class="card" id="rBagiHasil">Bagi Hasil: -</div>
+      <div class="card">
+        <h3 style="margin:0 0 10px">Koneksi Apps Script</h3>
+        <input id="cfgUrl" placeholder="Web App URL (.../exec)" style="margin-bottom:8px" />
+        <input id="cfgToken" placeholder="Token API" style="margin-bottom:8px" />
+        <button class="btn-primary" style="width:100%" onclick="saveConfig()">Simpan Pengaturan</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="checkout-bar" id="checkoutBar">
+    <div><strong id="cartCount">0 item</strong> · <span id="cartTotal">Rp 0</span></div>
+    <button class="btn-accent" onclick="openCheckout()">BAYAR</button>
+  </div>
+
+  <div class="modal" id="checkoutModal">
+    <div class="modal-box">
+      <h3 style="margin:0 0 10px">Pembayaran</h3>
+      <div id="cartItems"></div>
+      <div class="grid-2" style="margin:10px 0">
+        <select id="payMethod">
+          <option value="TUNAI">TUNAI</option>
+          <option value="QRIS">QRIS</option>
+          <option value="TRANSFER">TRANSFER</option>
+        </select>
+        <input id="payReceived" type="number" placeholder="Uang diterima" oninput="calcChange()" />
+      </div>
+      <div style="font-weight:800;margin-bottom:10px">Kembalian: <span id="payChange">Rp 0</span></div>
+      <div class="grid-2">
+        <button class="btn-soft" onclick="closeCheckout()">Batal</button>
+        <button class="btn-primary" onclick="submitSale()">Simpan & Cetak</button>
+      </div>
+    </div>
+  </div>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" onclick="goPage('kasir', this)">Kasir</button>
+    <button class="nav-btn" onclick="goPage('dana', this)">DANA</button>
+    <button class="nav-btn" onclick="goPage('stok', this)">Stok</button>
+    <button class="nav-btn" onclick="goPage('shift', this)">Shift</button>
+    <button class="nav-btn" onclick="goPage('laporan', this)">Laporan</button>
+  </nav>
+
+  <script>
+    const rp = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+    const state = {
+      cfg: JSON.parse(localStorage.getItem('kasirin_cfg') || '{"url":"","token":""}'),
+      products: JSON.parse(localStorage.getItem('kasirin_products') || '[]'),
+      queue: JSON.parse(localStorage.getItem('kasirin_queue') || '[]'),
+      shift: JSON.parse(localStorage.getItem('kasirin_shift') || 'null'),
+      cart: []
+    };
+
+    function persist() {
+      localStorage.setItem('kasirin_cfg', JSON.stringify(state.cfg));
+      localStorage.setItem('kasirin_products', JSON.stringify(state.products));
+      localStorage.setItem('kasirin_queue', JSON.stringify(state.queue));
+      localStorage.setItem('kasirin_shift', JSON.stringify(state.shift));
+      document.getElementById('syncBadge').textContent = 'Antrean: ' + state.queue.length;
+      document.getElementById('shiftBadge').textContent = state.shift ? 'Shift: ' + state.shift.kasir : 'Shift: Belum Buka';
+    }
+
+    function goPage(name, btn) {
+      document.querySelectorAll('.page').forEach((el) => el.classList.remove('active'));
+      document.getElementById('page-' + name).classList.add('active');
+      document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      document.getElementById('checkoutBar').style.display = name === 'kasir' ? 'flex' : 'none';
+      if (name === 'stok') renderStockList();
+      if (name === 'laporan') loadReport('harian');
+    }
+
+    function renderProducts() {
+      const q = (document.getElementById('searchInput').value || '').toLowerCase();
+      const list = state.products.filter((p) =>
+        p.nama_barang.toLowerCase().includes(q) || String(p.kode_barang).toLowerCase().includes(q)
+      );
+      document.getElementById('productGrid').innerHTML = list.map((p) => `
+        <div class="prod-card" onclick="addToCart('${p.kode_barang}')">
+          <div class="prod-name">${p.nama_barang}</div>
+          <div class="prod-price">${rp(p.harga_jual)}</div>
+          <div class="prod-stock ${p.stok <= p.batas_stok_menipis ? 'low' : ''}">Stok: ${p.stok}</div>
+        </div>
+      `).join('') || '<div class="card">Belum ada produk.</div>';
+    }
+
+    function addToCart(kode) {
+      const p = state.products.find((x) => String(x.kode_barang) === String(kode));
+      if (!p) return;
+      const item = state.cart.find((x) => x.kode_barang === p.kode_barang);
+      if (item) item.jumlah += 1; else state.cart.push({ ...p, jumlah: 1 });
+      renderCartSummary();
+    }
+
+    function renderCartSummary() {
+      const count = state.cart.reduce((s, x) => s + x.jumlah, 0);
+      const total = state.cart.reduce((s, x) => s + x.jumlah * x.harga_jual, 0);
+      document.getElementById('cartCount').textContent = count + ' item';
+      document.getElementById('cartTotal').textContent = rp(total);
+    }
+
+    function openCheckout() {
+      if (!state.cart.length) return alert('Keranjang kosong.');
+      document.getElementById('cartItems').innerHTML = state.cart.map((x) =>
+        `<div class="row"><span>${x.nama_barang} x${x.jumlah}</span><strong>${rp(x.jumlah * x.harga_jual)}</strong></div>`
+      ).join('');
+      const total = state.cart.reduce((s, x) => s + x.jumlah * x.harga_jual, 0);
+      document.getElementById('payReceived').value = total;
+      calcChange();
+      document.getElementById('checkoutModal').classList.add('open');
+    }
+    function closeCheckout() { document.getElementById('checkoutModal').classList.remove('open'); }
+
+    function calcChange() {
+      const total = state.cart.reduce((s, x) => s + x.jumlah * x.harga_jual, 0);
+      const rec = Number(document.getElementById('payReceived').value || 0);
+      document.getElementById('payChange').textContent = rp(Math.max(0, rec - total));
+    }
+
+    function enqueue(aksi, data) { state.queue.push({ aksi, data }); persist(); flushQueue(); }
+
+    function submitSale() {
+      const total = state.cart.reduce((s, x) => s + x.jumlah * x.harga_jual, 0);
+      const paid = Number(document.getElementById('payReceived').value || total);
+      enqueue('transaksi', {
+        id_transaksi: 'TRX-' + Date.now(),
+        id_shift: state.shift ? state.shift.id_shift : '',
+        waktu: new Date().toISOString(),
+        kasir: state.shift ? state.shift.kasir : 'Kasir',
+        subtotal: total, diskon: 0, total_bayar: total,
+        uang_diterima: paid, kembalian: Math.max(0, paid - total),
+        metode_bayar: document.getElementById('payMethod').value,
+        items: state.cart
+      });
+      state.cart.forEach((it) => {
+        const p = state.products.find((x) => x.kode_barang === it.kode_barang);
+        if (p) p.stok = Number(p.stok) - Number(it.jumlah);
+      });
+      state.cart = [];
+      renderCartSummary(); renderProducts(); closeCheckout(); window.print();
+    }
+
+    function submitCashFlow() {
+      enqueue('kas_dana', {
+        id_mutasi: 'KD-' + Date.now(),
+        id_shift: state.shift ? state.shift.id_shift : '',
+        kasir: state.shift ? state.shift.kasir : 'Kasir',
+        jenis: document.getElementById('kdJenis').value,
+        kanal: document.getElementById('kdKanal').value,
+        nominal_utama: Number(document.getElementById('kdNominal').value || 0),
+        biaya_admin: Number(document.getElementById('kdAdmin').value || 0),
+        potongan_provider: Number(document.getElementById('kdProvider').value || 0),
+        catatan: document.getElementById('kdCatatan').value
+      });
+      alert('Mutasi tersimpan.');
+    }
+
+    function saveProduct() {
+      const p = {
+        kode_barang: document.getElementById('pKode').value.trim(),
+        nama_barang: document.getElementById('pNama').value.trim(),
+        kategori: 'Umum',
+        harga_modal: Number(document.getElementById('pModal').value || 0),
+        harga_jual: Number(document.getElementById('pJual').value || 0),
+        stok: Number(document.getElementById('pStok').value || 0),
+        batas_stok_menipis: Number(document.getElementById('pMin').value || 5)
+      };
+      if (!p.kode_barang || !p.nama_barang) return alert('Kode & nama wajib diisi.');
+      const idx = state.products.findIndex((x) => x.kode_barang === p.kode_barang);
+      if (idx >= 0) state.products[idx] = p; else state.products.push(p);
+      enqueue('simpan_produk', p);
+      renderProducts(); renderStockList();
+    }
+
+    function renderStockList() {
+      document.getElementById('stockList').innerHTML = state.products.map((p) =>
+        `<div class="row"><span>${p.kode_barang} · ${p.nama_barang}</span><strong>Stok: ${p.stok}</strong></div>`
+      ).join('') || 'Belum ada data.';
+    }
+
+    function openShift() {
+      const kasir = document.getElementById('shiftKasir').value.trim() || 'Kasir 1';
+      state.shift = { id_shift: 'SHF-' + Date.now(), kasir };
+      enqueue('buka_shift', {
+        id_shift: state.shift.id_shift, kasir,
+        kas_awal_laci: Number(document.getElementById('shiftKasAwal').value || 0),
+        saldo_awal_dana: Number(document.getElementById('shiftDanaAwal').value || 0)
+      });
+      persist(); alert('Shift dibuka.');
+    }
+
+    function closeShift() {
+      if (!state.shift) return alert('Tidak ada shift aktif.');
+      const aktual = Number(document.getElementById('shiftKasAktual').value || 0);
+      enqueue('tutup_shift', {
+        id_shift: state.shift.id_shift, perkiraan_kas_laci: aktual,
+        kas_aktual_laci: aktual, saldo_akhir_dana: Number(document.getElementById('shiftDanaAwal').value || 0)
+      });
+      state.shift = null; persist(); alert('Shift ditutup.');
+    }
+
+    function submitExpense() {
+      enqueue('beban', {
+        id_beban: 'EXP-' + Date.now(),
+        kasir: state.shift ? state.shift.kasir : 'Kasir',
+        kategori: document.getElementById('expKategori').value,
+        nominal: Number(document.getElementById('expNominal').value || 0),
+        alokasi_bulanan: false, catatan: document.getElementById('expCatatan').value
+      });
+      alert('Beban tersimpan.');
+    }
+
+    function saveConfig() {
+      state.cfg.url = document.getElementById('cfgUrl').value.trim();
+      state.cfg.token = document.getElementById('cfgToken').value.trim();
+      persist(); pullProducts(); alert('Pengaturan tersimpan.');
+    }
+
+    async function pullProducts() {
+      if (!state.cfg.url || !state.cfg.token) return;
+      try {
+        const res = await fetch(`${state.cfg.url}?aksi=produk&token=${encodeURIComponent(state.cfg.token)}`);
+        const json = await res.json();
+        if (json.ok && Array.isArray(json.data)) { state.products = json.data; persist(); renderProducts(); }
+      } catch (_) {}
+    }
+
+    async function flushQueue() {
+      if (!state.cfg.url || !state.cfg.token || !state.queue.length) return;
+      const remaining = [];
+      for (const item of state.queue) {
+        try {
+          const res = await fetch(state.cfg.url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ token: state.cfg.token, aksi: item.aksi, data: item.data })
+          });
+          const json = await res.json();
+          if (!json.ok) remaining.push(item);
+        } catch (_) { remaining.push(item); }
+      }
+      state.queue = remaining; persist();
+    }
+
+    async function loadReport(periode) {
+      ['harian', 'mingguan', 'bulanan'].forEach((p) =>
+        document.getElementById('tab-' + p).classList.toggle('active', p === periode)
+      );
+      if (!state.cfg.url || !state.cfg.token) return;
+      try {
+        const res = await fetch(`${state.cfg.url}?aksi=laporan&periode=${periode}&token=${encodeURIComponent(state.cfg.token)}`);
+        const json = await res.json();
+        if (!json.ok) return;
+        const d = json.data;
+        document.getElementById('rOmzet').textContent = rp(d.omzet_barang);
+        document.getElementById('rJasa').textContent = rp(d.laba_jasa_bersih);
+        document.getElementById('rBeban').textContent = rp((d.alokasi_sewa || 0) + (d.beban_tercatat || 0));
+        document.getElementById('rLaba').textContent = rp(d.laba_bersih);
+        document.getElementById('rBagiHasil').textContent =
+          `Bagi Hasil (${d.bagi_hasil.mode}): Pemilik ${rp(d.bagi_hasil.bagian_pemilik)} · Pool Karyawan ${rp(d.bagi_hasil.pool_karyawan)} (Per orang: ${rp(d.bagi_hasil.per_karyawan)})`;
+      } catch (_) {}
+    }
+
+    document.getElementById('cfgUrl').value = state.cfg.url || '';
+    document.getElementById('cfgToken').value = state.cfg.token || '';
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+    persist(); renderProducts(); pullProducts(); flushQueue();
+  </script>
+</body>
+</html>
