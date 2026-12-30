@@ -1,7 +1,8 @@
 /**
  * Backend Kasir Toko Kelontong 24 Jam (Google Apps Script)
- * Bahasa Indonesia - 8 Tab:
- * Produk, Transaksi, Detail_Transaksi, Log_Stok, Shift, Kas_Dan_Dana, Beban_Sewa, Pengaturan
+ * Bahasa Indonesia - 9 Tab:
+ * Produk, Transaksi, Detail_Transaksi, Log_Stok, Shift,
+ * Kas_Dan_Dana, Beban_Sewa, Pengaturan, Arus_Keuangan
  */
 
 const TAB = {
@@ -13,12 +14,13 @@ const TAB = {
   KAS_DAN_DANA: 'Kas_Dan_Dana',
   BEBAN_SEWA: 'Beban_Sewa',
   PENGATURAN: 'Pengaturan',
+  ARUS_KEUANGAN: 'Arus_Keuangan',
 };
 
 const HEADER_TAB = {
   Produk: [
-    'kode_barang', 'nama_barang', 'kategori', 'harga_modal',
-    'harga_jual', 'stok', 'batas_stok_menipis', 'diperbarui_pada',
+    'kode_barang', 'nama_barang', 'kategori', 'satuan_dasar',
+    'harga_modal', 'harga_jual', 'stok', 'batas_stok_menipis', 'diperbarui_pada',
   ],
   Transaksi: [
     'id_transaksi', 'id_shift', 'waktu', 'kasir', 'subtotal',
@@ -26,8 +28,8 @@ const HEADER_TAB = {
     'uang_diterima', 'kembalian', 'metode_bayar', 'status',
   ],
   Detail_Transaksi: [
-    'id_transaksi', 'kode_barang', 'nama_barang', 'jumlah',
-    'harga_modal', 'harga_jual', 'subtotal_baris',
+    'id_transaksi', 'kode_barang', 'nama_barang', 'satuan_dasar',
+    'jumlah', 'harga_modal', 'harga_jual', 'subtotal_baris',
   ],
   Log_Stok: [
     'id_log', 'waktu', 'kasir', 'kode_barang', 'jenis_mutasi',
@@ -47,6 +49,13 @@ const HEADER_TAB = {
     'nominal', 'alokasi_bulanan', 'catatan',
   ],
   Pengaturan: ['kunci', 'nilai'],
+  Arus_Keuangan: [
+    'id_rekap', 'tanggal_rekap', 'periode', 'id_shift', 'kasir',
+    'omzet_barang', 'modal_barang_terjual', 'laba_kotor_barang',
+    'omzet_jasa_dana', 'laba_jasa_bersih', 'beban_tercatat',
+    'alokasi_sewa', 'total_kebutuhan', 'laba_bersih',
+    'bagian_pemilik', 'pool_karyawan', 'per_karyawan', 'catatan',
+  ],
 };
 
 function siapkanDatabase() {
@@ -77,7 +86,7 @@ function siapkanDatabase() {
     nilaiAwal.forEach((baris) => sheetPengaturan.appendRow(baris));
   }
 
-  return { ok: true, pesan: 'Database 8 tab bahasa Indonesia siap digunakan.' };
+  return { ok: true, pesan: 'Database 9 tab bahasa Indonesia siap digunakan.' };
 }
 
 function responJson(obj) {
@@ -115,12 +124,13 @@ function doGet(e) {
       const data = rows.slice(1).map((r) => ({
         kode_barang: String(r[0]),
         nama_barang: r[1],
-        kategori: r[2],
-        harga_modal: Number(r[3] || 0),
-        harga_jual: Number(r[4] || 0),
-        stok: Number(r[5] || 0),
-        batas_stok_menipis: Number(r[6] || 5),
-        diperbarui_pada: r[7],
+        kategori: r[2] || 'Umum',
+        satuan_dasar: r[3] || 'Satuan',
+        harga_modal: Number(r[4] || 0),
+        harga_jual: Number(r[5] || 0),
+        stok: Number(r[6] || 0),
+        batas_stok_menipis: Number(r[7] || 5),
+        diperbarui_pada: r[8],
       }));
       return responJson({ ok: true, data });
     }
@@ -165,6 +175,7 @@ function doPost(e) {
     if (aksi === 'tutup_shift') return responJson(prosesTutupShift(ss, d));
     if (aksi === 'simpan_produk') return responJson(simpanProduk(ss, d));
     if (aksi === 'simpan_pengaturan') return responJson(simpanPengaturan(ss, d));
+    if (aksi === 'simpan_arus_keuangan') return responJson(simpanArusKeuangan(ss, pengaturan, d));
 
     return responJson({ ok: false, error: 'Aksi POST tidak dikenal: ' + aksi });
   } catch (err) {
@@ -172,6 +183,44 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+function simpanArusKeuangan(ss, pengaturan, d) {
+  let sheet = ss.getSheetByName(TAB.ARUS_KEUANGAN);
+  if (!sheet) {
+    sheet = ss.insertSheet(TAB.ARUS_KEUANGAN);
+    sheet.appendRow(HEADER_TAB.Arus_Keuangan);
+    sheet.setFrozenRows(1);
+  }
+
+  const periode = String(d.periode || 'harian').toLowerCase();
+  const lap = d.laporan || hitungLaporan(ss, pengaturan, periode);
+  const bh = lap.bagi_hasil || {};
+  const idRekap = d.id_rekap || 'RKP-' + Date.now();
+  const tanggalRekap = d.tanggal_rekap || new Date().toISOString();
+
+  sheet.appendRow([
+    idRekap,
+    tanggalRekap,
+    periode,
+    d.id_shift || '',
+    d.kasir || '',
+    Number(lap.omzet_barang || 0),
+    Number(lap.modal_barang_terjual || 0),
+    Number(lap.laba_kotor_barang || 0),
+    Number(lap.omzet_jasa_dana || 0),
+    Number(lap.laba_jasa_bersih || 0),
+    Number(lap.beban_tercatat || 0),
+    Number(lap.alokasi_sewa || 0),
+    Number(lap.total_kebutuhan || 0),
+    Number(lap.laba_bersih || 0),
+    Number(bh.bagian_pemilik || 0),
+    Number(bh.pool_karyawan || 0),
+    Number(bh.per_karyawan || 0),
+    d.catatan || '',
+  ]);
+
+  return { ok: true, id_rekap: idRekap };
 }
 
 function simpanPengaturan(ss, d) {
@@ -228,19 +277,20 @@ function prosesTransaksi(ss, d) {
     const jumlah = Number(it.jumlah || 0);
     const modal = Number(it.harga_modal || 0);
     const jual = Number(it.harga_jual || 0);
+    const satuan = it.satuan_dasar || 'Satuan';
     totalModal += modal * jumlah;
 
     sheetDetail.appendRow([
-      d.id_transaksi, it.kode_barang, it.nama_barang,
+      d.id_transaksi, it.kode_barang, it.nama_barang, satuan,
       jumlah, modal, jual, jual * jumlah,
     ]);
 
     const baris = petaBaris[String(it.kode_barang)];
     if (baris) {
-      const stokAwal = Number(sheetProduk.getRange(baris, 6).getValue() || 0);
+      const stokAwal = Number(sheetProduk.getRange(baris, 7).getValue() || 0);
       const stokAkhir = stokAwal - jumlah;
-      sheetProduk.getRange(baris, 6).setValue(stokAkhir);
-      sheetProduk.getRange(baris, 8).setValue(waktu);
+      sheetProduk.getRange(baris, 7).setValue(stokAkhir);
+      sheetProduk.getRange(baris, 9).setValue(waktu);
 
       sheetLog.appendRow([
         'LOG-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
@@ -267,23 +317,26 @@ function simpanProduk(ss, d) {
   const sheet = ss.getSheetByName(TAB.PRODUK);
   const rows = sheet.getDataRange().getValues();
   const waktu = new Date().toISOString();
+  const kategori = d.kategori || 'Umum';
+  const satuan = d.satuan_dasar || 'Satuan';
 
   for (let i = 1; i < rows.length; i++) {
     if (String(rows[i][0]) === String(d.kode_barang)) {
       const baris = i + 1;
       sheet.getRange(baris, 2).setValue(d.nama_barang);
-      sheet.getRange(baris, 3).setValue(d.kategori || 'Umum');
-      sheet.getRange(baris, 4).setValue(Number(d.harga_modal || 0));
-      sheet.getRange(baris, 5).setValue(Number(d.harga_jual || 0));
-      sheet.getRange(baris, 6).setValue(Number(d.stok || 0));
-      sheet.getRange(baris, 7).setValue(Number(d.batas_stok_menipis || 5));
-      sheet.getRange(baris, 8).setValue(waktu);
+      sheet.getRange(baris, 3).setValue(kategori);
+      sheet.getRange(baris, 4).setValue(satuan);
+      sheet.getRange(baris, 5).setValue(Number(d.harga_modal || 0));
+      sheet.getRange(baris, 6).setValue(Number(d.harga_jual || 0));
+      sheet.getRange(baris, 7).setValue(Number(d.stok || 0));
+      sheet.getRange(baris, 8).setValue(Number(d.batas_stok_menipis || 5));
+      sheet.getRange(baris, 9).setValue(waktu);
       return { ok: true, aksi: 'diperbarui', kode_barang: d.kode_barang };
     }
   }
 
   sheet.appendRow([
-    d.kode_barang, d.nama_barang, d.kategori || 'Umum',
+    d.kode_barang, d.nama_barang, kategori, satuan,
     Number(d.harga_modal || 0), Number(d.harga_jual || 0),
     Number(d.stok || 0), Number(d.batas_stok_menipis || 5), waktu,
   ]);
@@ -298,15 +351,15 @@ function prosesMutasiStok(ss, d, jenisMutasi) {
 
   for (let i = 1; i < rows.length; i++) {
     if (String(rows[i][0]) === String(d.kode_barang)) {
-      const stokAwal = Number(rows[i][5] || 0);
+      const stokAwal = Number(rows[i][6] || 0);
       const perubahan = Number(d.perubahan_stok || 0);
       const stokAkhir = stokAwal + perubahan;
       const baris = i + 1;
 
-      sheetProduk.getRange(baris, 6).setValue(stokAkhir);
-      if (d.harga_modal !== undefined) sheetProduk.getRange(baris, 4).setValue(Number(d.harga_modal));
-      if (d.harga_jual !== undefined) sheetProduk.getRange(baris, 5).setValue(Number(d.harga_jual));
-      sheetProduk.getRange(baris, 8).setValue(waktu);
+      sheetProduk.getRange(baris, 7).setValue(stokAkhir);
+      if (d.harga_modal !== undefined) sheetProduk.getRange(baris, 5).setValue(Number(d.harga_modal));
+      if (d.harga_jual !== undefined) sheetProduk.getRange(baris, 6).setValue(Number(d.harga_jual));
+      sheetProduk.getRange(baris, 9).setValue(waktu);
 
       sheetLog.appendRow([
         'LOG-' + Date.now(), waktu, d.kasir || '', d.kode_barang,
@@ -396,6 +449,7 @@ function hitungLaporan(ss, pengaturan, periode) {
 
   const trxRows = ss.getSheetByName(TAB.TRANSAKSI).getDataRange().getValues().slice(1);
   let omzetBarang = 0;
+  let totalModalBarang = 0;
   let labaKotorBarang = 0;
   const perMetode = { TUNAI: 0, QRIS: 0, TRANSFER: 0 };
 
@@ -404,9 +458,11 @@ function hitungLaporan(ss, pengaturan, periode) {
     const t = new Date(r[2]).getTime();
     if (!isNaN(t) && t >= mulaiMs) {
       const total = Number(r[6] || 0);
+      const modal = Number(r[7] || 0);
       const laba = Number(r[8] || 0);
       const metode = String(r[11] || 'TUNAI').toUpperCase();
       omzetBarang += total;
+      totalModalBarang += modal;
       labaKotorBarang += laba;
       perMetode[metode] = (perMetode[metode] || 0) + total;
     }
@@ -414,11 +470,13 @@ function hitungLaporan(ss, pengaturan, periode) {
 
   const kdRows = ss.getSheetByName(TAB.KAS_DAN_DANA).getDataRange().getValues().slice(1);
   let labaJasaBersih = 0;
+  let omzetJasaDana = 0;
   kdRows.forEach((r) => {
     const t = new Date(r[2]).getTime();
     if (!isNaN(t) && t >= mulaiMs) {
       const jenis = String(r[4] || '');
       if (jenis === 'TARIK_DANA' || jenis === 'SETOR_DANA') {
+        omzetJasaDana += Number(r[5] || 0);
         labaJasaBersih += Number(r[6] || 0) - Number(r[7] || 0);
       }
     }
@@ -435,9 +493,9 @@ function hitungLaporan(ss, pengaturan, periode) {
 
   const sewaBulanan = Number(pengaturan.sewa_bulanan || 0);
   const alokasiSewa = (sewaBulanan / 30) * batasHari;
-  const totalBeban = bebanTercatat + alokasiSewa;
+  const totalKebutuhan = bebanTercatat + alokasiSewa;
 
-  const labaBersih = labaKotorBarang + labaJasaBersih - totalBeban;
+  const labaBersih = labaKotorBarang + labaJasaBersih - totalKebutuhan;
   const persenPemilik = Number(pengaturan.persen_pemilik || 60);
   const persenKaryawan = Number(pengaturan.persen_karyawan || 40);
   const jumlahKaryawan = Math.max(1, Number(pengaturan.jumlah_karyawan || 2));
@@ -447,18 +505,22 @@ function hitungLaporan(ss, pengaturan, periode) {
 
   const prodRows = ss.getSheetByName(TAB.PRODUK).getDataRange().getValues().slice(1);
   const nilaiPersediaan = prodRows.reduce(
-    (sum, r) => sum + Number(r[3] || 0) * Number(r[5] || 0),
+    (sum, r) => sum + Number(r[4] || 0) * Number(r[6] || 0),
     0
   );
 
   return {
     periode,
     omzet_barang: omzetBarang,
+    omzet_jasa_dana: omzetJasaDana,
+    total_hasil_penjualan: omzetBarang + omzetJasaDana,
+    modal_barang_terjual: totalModalBarang,
     per_metode: perMetode,
     laba_kotor_barang: labaKotorBarang,
     laba_jasa_bersih: labaJasaBersih,
     beban_tercatat: bebanTercatat,
     alokasi_sewa: Math.round(alokasiSewa),
+    total_kebutuhan: Math.round(totalKebutuhan),
     laba_bersih: Math.round(labaBersih),
     bagi_hasil: {
       mode: pengaturan.mode_bagi_hasil || 'BAGI_HASIL',
