@@ -200,24 +200,13 @@ function simpanArusKeuangan(ss, pengaturan, d) {
   const tanggalRekap = d.tanggal_rekap || new Date().toISOString();
 
   sheet.appendRow([
-    idRekap,
-    tanggalRekap,
-    periode,
-    d.id_shift || '',
-    d.kasir || '',
-    Number(lap.omzet_barang || 0),
-    Number(lap.modal_barang_terjual || 0),
-    Number(lap.laba_kotor_barang || 0),
-    Number(lap.omzet_jasa_dana || 0),
-    Number(lap.laba_jasa_bersih || 0),
-    Number(lap.beban_tercatat || 0),
-    Number(lap.alokasi_sewa || 0),
-    Number(lap.total_kebutuhan || 0),
-    Number(lap.laba_bersih || 0),
-    Number(bh.bagian_pemilik || 0),
-    Number(bh.pool_karyawan || 0),
-    Number(bh.per_karyawan || 0),
-    d.catatan || '',
+    idRekap, tanggalRekap, periode, d.id_shift || '', d.kasir || '',
+    Number(lap.omzet_barang || 0), Number(lap.modal_barang_terjual || 0),
+    Number(lap.laba_kotor_barang || 0), Number(lap.omzet_jasa_dana || 0),
+    Number(lap.laba_jasa_bersih || 0), Number(lap.beban_tercatat || 0),
+    Number(lap.alokasi_sewa || 0), Number(lap.total_kebutuhan || 0),
+    Number(lap.laba_bersih || 0), Number(bh.bagian_pemilik || 0),
+    Number(bh.pool_karyawan || 0), Number(bh.per_karyawan || 0), d.catatan || '',
   ]);
 
   return { ok: true, id_rekap: idRekap };
@@ -242,11 +231,8 @@ function simpanPengaturan(ss, d) {
   if (d.mode_bagi_hasil !== undefined) entri.push(['mode_bagi_hasil', String(d.mode_bagi_hasil || 'BAGI_HASIL')]);
 
   entri.forEach(([kunci, nilai]) => {
-    if (peta[kunci]) {
-      sheet.getRange(peta[kunci], 2).setValue(nilai);
-    } else {
-      sheet.appendRow([kunci, nilai]);
-    }
+    if (peta[kunci]) sheet.getRange(peta[kunci], 2).setValue(nilai);
+    else sheet.appendRow([kunci, nilai]);
   });
 
   return { ok: true, pesan: 'Pengaturan diperbarui.' };
@@ -264,9 +250,7 @@ function prosesTransaksi(ss, d) {
   const sheetProduk = ss.getSheetByName(TAB.PRODUK);
   const dataProduk = sheetProduk.getDataRange().getValues();
   const petaBaris = {};
-  for (let i = 1; i < dataProduk.length; i++) {
-    petaBaris[String(dataProduk[i][0])] = i + 1;
-  }
+  for (let i = 1; i < dataProduk.length; i++) petaBaris[String(dataProduk[i][0])] = i + 1;
 
   const sheetDetail = ss.getSheetByName(TAB.DETAIL_TRANSAKSI);
   const sheetLog = ss.getSheetByName(TAB.LOG_STOK);
@@ -280,10 +264,7 @@ function prosesTransaksi(ss, d) {
     const satuan = it.satuan_dasar || 'Satuan';
     totalModal += modal * jumlah;
 
-    sheetDetail.appendRow([
-      d.id_transaksi, it.kode_barang, it.nama_barang, satuan,
-      jumlah, modal, jual, jual * jumlah,
-    ]);
+    sheetDetail.appendRow([d.id_transaksi, it.kode_barang, it.nama_barang, satuan, jumlah, modal, jual, jual * jumlah]);
 
     const baris = petaBaris[String(it.kode_barang)];
     if (baris) {
@@ -302,12 +283,13 @@ function prosesTransaksi(ss, d) {
 
   const totalBayar = Number(d.total_bayar || 0);
   const labaKotor = totalBayar - totalModal;
+  const status = String(d.metode_bayar || '').toUpperCase() === 'KASBON' ? 'KASBON' : 'SELESAI';
 
   sheetTrx.appendRow([
     d.id_transaksi, d.id_shift || '', waktu, d.kasir || '',
     Number(d.subtotal || 0), Number(d.diskon || 0), totalBayar,
     totalModal, labaKotor, Number(d.uang_diterima || 0),
-    Number(d.kembalian || 0), d.metode_bayar || 'TUNAI', 'SELESAI',
+    Number(d.kembalian || 0), d.metode_bayar || 'TUNAI', status,
   ]);
 
   return { ok: true, id_transaksi: d.id_transaksi, laba_kotor: labaKotor };
@@ -357,14 +339,13 @@ function prosesMutasiStok(ss, d, jenisMutasi) {
       const baris = i + 1;
 
       sheetProduk.getRange(baris, 7).setValue(stokAkhir);
-      if (d.harga_modal !== undefined) sheetProduk.getRange(baris, 5).setValue(Number(d.harga_modal));
-      if (d.harga_jual !== undefined) sheetProduk.getRange(baris, 6).setValue(Number(d.harga_jual));
+      if (d.harga_modal !== undefined && Number(d.harga_modal) > 0) sheetProduk.getRange(baris, 5).setValue(Number(d.harga_modal));
+      if (d.harga_jual !== undefined && Number(d.harga_jual) > 0) sheetProduk.getRange(baris, 6).setValue(Number(d.harga_jual));
       sheetProduk.getRange(baris, 9).setValue(waktu);
 
       sheetLog.appendRow([
         'LOG-' + Date.now(), waktu, d.kasir || '', d.kode_barang,
-        jenisMutasi, perubahan, stokAwal, stokAkhir,
-        d.id_referensi || '', d.catatan || '',
+        jenisMutasi, perubahan, stokAwal, stokAkhir, d.id_referensi || '', d.catatan || '',
       ]);
       return { ok: true, kode_barang: d.kode_barang, stok_akhir: stokAkhir };
     }
@@ -378,13 +359,9 @@ function prosesKasDanDana(ss, d) {
   const idMutasi = d.id_mutasi || 'KD-' + Date.now();
 
   sheet.appendRow([
-    idMutasi, d.id_shift || '', waktu, d.kasir || '',
-    d.jenis || 'TARIK_DANA',
-    Number(d.nominal_utama || 0),
-    Number(d.biaya_admin || 0),
-    Number(d.potongan_provider || 0),
-    d.kanal || 'DANA',
-    d.catatan || '',
+    idMutasi, d.id_shift || '', waktu, d.kasir || '', d.jenis || 'TARIK_DANA',
+    Number(d.nominal_utama || 0), Number(d.biaya_admin || 0),
+    Number(d.potongan_provider || 0), d.kanal || 'DANA', d.catatan || '',
   ]);
   return { ok: true, id_mutasi: idMutasi };
 }
@@ -396,9 +373,7 @@ function prosesBebanSewa(ss, d) {
 
   sheet.appendRow([
     idBeban, tanggal, d.kasir || '', d.kategori || 'OPERASIONAL',
-    Number(d.nominal || 0),
-    d.alokasi_bulanan ? 'YA' : 'TIDAK',
-    d.catatan || '',
+    Number(d.nominal || 0), d.alokasi_bulanan ? 'YA' : 'TIDAK', d.catatan || '',
   ]);
   return { ok: true, id_beban: idBeban };
 }
@@ -406,12 +381,9 @@ function prosesBebanSewa(ss, d) {
 function prosesBukaShift(ss, d) {
   const sheet = ss.getSheetByName(TAB.SHIFT);
   const waktuBuka = d.waktu_buka || new Date().toISOString();
-
   sheet.appendRow([
-    d.id_shift, d.kasir || '', waktuBuka, '',
-    Number(d.kas_awal_laci || 0),
-    Number(d.saldo_awal_dana || 0),
-    0, 0, 0, 0, 'BUKA', d.catatan || '',
+    d.id_shift, d.kasir || '', waktuBuka, '', Number(d.kas_awal_laci || 0),
+    Number(d.saldo_awal_dana || 0), 0, 0, 0, 0, 'BUKA', d.catatan || '',
   ]);
   return { ok: true, id_shift: d.id_shift };
 }
@@ -435,7 +407,6 @@ function prosesTutupShift(ss, d) {
       sheet.getRange(baris, 10).setValue(Number(d.saldo_akhir_dana || 0));
       sheet.getRange(baris, 11).setValue('TUTUP');
       sheet.getRange(baris, 12).setValue(d.catatan || '');
-
       return { ok: true, id_shift: d.id_shift, selisih_kas: selisih };
     }
   }
@@ -448,18 +419,14 @@ function hitungLaporan(ss, pengaturan, periode) {
   const mulaiMs = sekarang.getTime() - batasHari * 24 * 60 * 60 * 1000;
 
   const trxRows = ss.getSheetByName(TAB.TRANSAKSI).getDataRange().getValues().slice(1);
-  let omzetBarang = 0;
-  let totalModalBarang = 0;
-  let labaKotorBarang = 0;
-  const perMetode = { TUNAI: 0, QRIS: 0, TRANSFER: 0 };
+  let omzetBarang = 0, totalModalBarang = 0, labaKotorBarang = 0;
+  const perMetode = { TUNAI: 0, QRIS: 0, TRANSFER: 0, KASBON: 0 };
 
   trxRows.forEach((r) => {
     if (String(r[12]) === 'BATAL') return;
     const t = new Date(r[2]).getTime();
     if (!isNaN(t) && t >= mulaiMs) {
-      const total = Number(r[6] || 0);
-      const modal = Number(r[7] || 0);
-      const laba = Number(r[8] || 0);
+      const total = Number(r[6] || 0), modal = Number(r[7] || 0), laba = Number(r[8] || 0);
       const metode = String(r[11] || 'TUNAI').toUpperCase();
       omzetBarang += total;
       totalModalBarang += modal;
@@ -469,13 +436,12 @@ function hitungLaporan(ss, pengaturan, periode) {
   });
 
   const kdRows = ss.getSheetByName(TAB.KAS_DAN_DANA).getDataRange().getValues().slice(1);
-  let labaJasaBersih = 0;
-  let omzetJasaDana = 0;
+  let labaJasaBersih = 0, omzetJasaDana = 0;
   kdRows.forEach((r) => {
     const t = new Date(r[2]).getTime();
     if (!isNaN(t) && t >= mulaiMs) {
       const jenis = String(r[4] || '');
-      if (jenis === 'TARIK_DANA' || jenis === 'SETOR_DANA') {
+      if (jenis === 'TARIK_DANA' || jenis === 'SETOR_DANA' || jenis === 'TOKEN_LISTRIK' || jenis === 'PULSA') {
         omzetJasaDana += Number(r[5] || 0);
         labaJasaBersih += Number(r[6] || 0) - Number(r[7] || 0);
       }
@@ -486,28 +452,22 @@ function hitungLaporan(ss, pengaturan, periode) {
   let bebanTercatat = 0;
   expRows.forEach((r) => {
     const t = new Date(r[1]).getTime();
-    if (!isNaN(t) && t >= mulaiMs && String(r[5]).toUpperCase() !== 'YA') {
-      bebanTercatat += Number(r[4] || 0);
-    }
+    if (!isNaN(t) && t >= mulaiMs && String(r[5]).toUpperCase() !== 'YA') bebanTercatat += Number(r[4] || 0);
   });
 
   const sewaBulanan = Number(pengaturan.sewa_bulanan || 0);
   const alokasiSewa = (sewaBulanan / 30) * batasHari;
   const totalKebutuhan = bebanTercatat + alokasiSewa;
-
   const labaBersih = labaKotorBarang + labaJasaBersih - totalKebutuhan;
+
   const persenPemilik = Number(pengaturan.persen_pemilik || 60);
   const persenKaryawan = Number(pengaturan.persen_karyawan || 40);
   const jumlahKaryawan = Math.max(1, Number(pengaturan.jumlah_karyawan || 2));
-
   const bagianPemilik = labaBersih * (persenPemilik / 100);
   const poolKaryawan = labaBersih * (persenKaryawan / 100);
 
   const prodRows = ss.getSheetByName(TAB.PRODUK).getDataRange().getValues().slice(1);
-  const nilaiPersediaan = prodRows.reduce(
-    (sum, r) => sum + Number(r[4] || 0) * Number(r[6] || 0),
-    0
-  );
+  const nilaiPersediaan = prodRows.reduce((sum, r) => sum + Number(r[4] || 0) * Number(r[6] || 0), 0);
 
   return {
     periode,
