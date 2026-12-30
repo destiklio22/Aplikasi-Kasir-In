@@ -1,17 +1,22 @@
 {
-  "name": "Kasir-In — Aplikasi Kasir Berung Paklekor Jem",
+  "name": "Kasir-In",
   "short_name": "Kasir-In",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#0b2545",
-  "theme_color": "#0f3d2e",
-  "orientation": "portrait-primary",
+  "background_color": "#0a3b2e",
+  "theme_color": "#0d6e53",
   "icons": [
     {
       "src": "./icon-512.png",
       "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "./pwa-maskable-512x512.png",
+      "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "maskable"
     }
   ]
 }
