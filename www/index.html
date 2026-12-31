@@ -310,7 +310,7 @@
           <h3 style="margin:0 0 8px">Koneksi Apps Script</h3>
           <div style="display:flex;flex-direction:column;gap:8px">
             <input id="cfgUrl" type="text" placeholder="Web App URL (.../exec)" />
-            <input id="cfgToken" type="password" placeholder="Token API (hanya di perangkat pemilik)" />
+            <input id="cfgToken" type="password" placeholder="Token API (samakan dengan token_api di Sheets)" />
             <button type="button" class="btn-primary" onclick="saveConnection()">Simpan Pengaturan</button>
           </div>
         </div>
@@ -401,7 +401,7 @@
     const BASE_UNITS = ['Satuan', 'Slop', 'Renceng', 'Pack', 'Lembar', 'Dus', 'Karton', 'Kg', 'Liter'];
     const DEFAULT_CFG = {
       url: 'https://script.google.com/macros/s/AKfycbxfcWdMrQiDoWkM401t0NKoi-Gh-ntSe38MCNhrBPGDMGgW6I3jX97Y8XoxYz6yMWIKIQ/exec',
-      token: '', // Kosongkan di build kasir agar token tidak ikut terdistribusi
+      token: 'GANTI_TOKEN_RAHASIA', // Samakan dengan token_api di tab Pengaturan Sheets
     };
     const VIEW_TITLES = {
       home: ['Beranda', 'Kasir-In'], kasir: ['Kasir & PPOB', 'Sub-menu Kasir'],
@@ -452,7 +452,8 @@
     async function postApi(aksi, data, extra = {}) {
       const url = String(state.cfg.url || '').trim();
       const token = String(state.cfg.token || '').trim();
-      if (!url || !token) throw new Error('Koneksi API belum diisi di perangkat ini.');
+      if (!url) throw new Error('URL Web App Google Apps Script belum diisi.');
+      if (!token) throw new Error('Token API belum diisi di perangkat ini.');
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
