@@ -122,9 +122,9 @@
     .rc-actions { display: flex; gap: 8px; margin-top: 12px; font-family: inherit; }
     .rc-actions button { flex: 1; padding: 8px 10px; border-radius: 9px; font-weight: 600; cursor: pointer; border: 1px solid #cbd5e1; background: #f8fafc; }
     .footer-dock { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 960px; z-index: 40; background: rgba(255,255,255,.97); backdrop-filter: blur(10px); border-top: 1px solid var(--line); border-radius: 18px 18px 0 0; box-shadow: 0 -4px 18px rgba(15,23,42,.06); }
-    .watermark-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 14px; font-size: 11px; color: var(--muted); background: #f4f8f6; border-bottom: 1px solid var(--line); border-radius: 18px 18px 0 0; flex-wrap: wrap; }
-    .watermark-bar a { color: var(--brand); font-weight: 700; text-decoration: none; }
-    .watermark-bar a:hover { text-decoration: underline; }
+    .credit-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 14px; font-size: 11px; color: var(--muted); background: #f4f8f6; border-bottom: 1px solid var(--line); border-radius: 18px 18px 0 0; flex-wrap: wrap; }
+    .credit-bar a { color: var(--brand); font-weight: 700; text-decoration: none; }
+    .credit-bar a:hover { text-decoration: underline; }
     .bottom-nav { display: grid; grid-template-columns: repeat(5, 1fr); }
     .nav-btn { border: 0; background: transparent; padding: 11px 4px; font-size: 11.5px; font-weight: 700; color: var(--muted); cursor: pointer; border-top: 3px solid transparent; transition: color .15s ease, background .15s ease; }
     .nav-btn.active { color: var(--brand); border-top-color: var(--brand); background: #f2faf7; }
@@ -474,8 +474,8 @@
   </div>
 
   <div class="footer-dock">
-    <div class="watermark-bar">
-      <span>Watermark: <strong>DinAbi</strong> · Kasir-In</span>
+    <div class="credit-bar">
+      <span>Crafted by <strong>DinAbi</strong> · Kasir-In</span>
       <span>Dev: <a href="https://wa.me/6281918135911" target="_blank" rel="noopener">081-918-135-911</a></span>
     </div>
     <nav class="bottom-nav">
@@ -1080,8 +1080,8 @@
 
     function openReceiptModal(trx) {
       const items = trx.items || [];
-      document.getElementById('receiptContent').innerHTML = `<div class="rc-center"><div class="rc-title">${state.cfg.nama_toko}</div>${state.cfg.alamat_toko ? `<div class="rc-muted">${state.cfg.alamat_toko}</div>` : ''}</div><div class="rc-hr"></div><div class="rc-row"><span>No</span><span>${trx.id_transaksi}</span></div><div class="rc-row"><span>Tgl</span><span>${new Date(trx.waktu).toLocaleString('id-ID')}</span></div><div class="rc-row"><span>Kasir</span><span>${trx.kasir}</span></div><div class="rc-hr"></div>${items.map((it) => `<div class="rc-row"><span>${it.nama_barang}</span><span>${fmtRp(it.jumlah * it.harga_jual)}</span></div><div class="rc-item-sub">${it.jumlah} ${it.satuan_dasar} x ${fmtRp(it.harga_jual)}</div>`).join('')}<div class="rc-hr"></div><div class="rc-row" style="font-weight:700"><span>TOTAL</span><span>${fmtRp(trx.total_bayar)}</span></div><div class="rc-row"><span>Bayar (${trx.metode_bayar})</span><span>${fmtRp(trx.uang_diterima)}</span></div><div class="rc-row"><span>Kembali</span><span>${fmtRp(trx.kembalian)}</span></div><div class="rc-hr"></div><div class="rc-center rc-muted">${state.cfg.footer_struk}</div><div class="rc-center rc-muted">by DinAbi · 081-918-135-911</div>`;
-      const lines = [state.cfg.nama_toko, state.cfg.alamat_toko, '--------------------------------', `No: ${trx.id_transaksi}`, ...items.map((i) => `${i.nama_barang} ${i.jumlah}${i.satuan_dasar} = ${fmtRp(i.jumlah * i.harga_jual)}`), '--------------------------------', `TOTAL: ${fmtRp(trx.total_bayar)}`, state.cfg.footer_struk, 'by DinAbi · 081-918-135-911'].filter(Boolean);
+      document.getElementById('receiptContent').innerHTML = `<div class="rc-center"><div class="rc-title">${state.cfg.nama_toko}</div>${state.cfg.alamat_toko ? `<div class="rc-muted">${state.cfg.alamat_toko}</div>` : ''}</div><div class="rc-hr"></div><div class="rc-row"><span>No</span><span>${trx.id_transaksi}</span></div><div class="rc-row"><span>Tgl</span><span>${new Date(trx.waktu).toLocaleString('id-ID')}</span></div><div class="rc-row"><span>Kasir</span><span>${trx.kasir}</span></div><div class="rc-hr"></div>${items.map((it) => `<div class="rc-row"><span>${it.nama_barang}</span><span>${fmtRp(it.jumlah * it.harga_jual)}</span></div><div class="rc-item-sub">${it.jumlah} ${it.satuan_dasar} x ${fmtRp(it.harga_jual)}</div>`).join('')}<div class="rc-hr"></div><div class="rc-row" style="font-weight:700"><span>TOTAL</span><span>${fmtRp(trx.total_bayar)}</span></div><div class="rc-row"><span>Bayar (${trx.metode_bayar})</span><span>${fmtRp(trx.uang_diterima)}</span></div><div class="rc-row"><span>Kembali</span><span>${fmtRp(trx.kembalian)}</span></div><div class="rc-hr"></div><div class="rc-center rc-muted">${state.cfg.footer_struk}</div><div class="rc-center rc-muted">Crafted by DinAbi · 081-918-135-911</div>`;
+      const lines = [state.cfg.nama_toko, state.cfg.alamat_toko, '--------------------------------', `No: ${trx.id_transaksi}`, ...items.map((i) => `${i.nama_barang} ${i.jumlah}${i.satuan_dasar} = ${fmtRp(i.jumlah * i.harga_jual)}`), '--------------------------------', `TOTAL: ${fmtRp(trx.total_bayar)}`, state.cfg.footer_struk, 'Crafted by DinAbi · 081-918-135-911'].filter(Boolean);
       const bytes = new TextEncoder().encode(lines.join('\n') + '\n\n');
       let bin = ''; bytes.forEach((b) => { bin += String.fromCharCode(b); });
       window.__lastReceiptB64 = btoa(bin);
